@@ -27,7 +27,7 @@ use tokio::process::{Child, Command};
 
 use common::database::Database;
 use common::game_info::GameInfo;
-use common::platform::{DefaultPlatform, Key, KeyEvent, Platform};
+use common::platform::{BootSource, DefaultPlatform, Key, KeyEvent, Platform};
 
 use crate::osd::{Osd, OsdKind};
 
@@ -261,11 +261,17 @@ impl AlliumD<DefaultPlatform> {
 
             let mut battery_interval = Instant::now();
 
-            // If battery is charging, suspend.
             let mut battery = self.platform.battery()?;
             battery.update()?;
-            if battery.charging() {
-                self.handle_charging().await?;
+            match self.platform.boot_source() {
+                BootSource::Charger => self.handle_charger_boot().await?,
+                BootSource::PowerButton => {}
+                // If battery is charging, suspend.
+                BootSource::Unknown => {
+                    if battery.charging() {
+                        self.handle_charging().await?;
+                    }
+                }
             }
 
             let mut battery_led_task = None;
@@ -506,10 +512,9 @@ impl AlliumD<DefaultPlatform> {
         Ok(())
     }
 
+    /// Freezes the main process and shows the charging message; the caller must resume it.
     #[cfg(unix)]
-    async fn handle_charging(&mut self) -> Result<()> {
-        info!("charging...");
-
+    async fn show_charging(&mut self) -> Result<()> {
         self.hide_osd();
 
         signal(&self.main, Signal::SIGSTOP)?;
@@ -521,6 +526,22 @@ impl AlliumD<DefaultPlatform> {
             .await?;
 
         tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    async fn handle_charger_boot(&mut self) -> Result<()> {
+        info!("powered on by charger, shutting down");
+        self.show_charging().await?;
+        signal(&self.main, Signal::SIGCONT)?;
+        self.handle_quit().await
+    }
+
+    #[cfg(unix)]
+    async fn handle_charging(&mut self) -> Result<()> {
+        info!("charging...");
+
+        self.show_charging().await?;
 
         Command::new("show").arg("-c").spawn()?.wait().await?;
 
