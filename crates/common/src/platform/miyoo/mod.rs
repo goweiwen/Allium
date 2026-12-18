@@ -31,10 +31,6 @@ pub struct MiyooPlatform {
     keys: EvdevKeys,
 }
 
-pub struct SuspendContext {
-    brightness: u8,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MiyooDeviceModel {
     Miyoo283,
@@ -56,7 +52,7 @@ impl fmt::Display for MiyooDeviceModel {
 impl Platform for MiyooPlatform {
     type Display = FramebufferDisplay;
     type Battery = Box<dyn Battery>;
-    type SuspendContext = SuspendContext;
+    type SuspendContext = ();
 
     fn new() -> Result<MiyooPlatform> {
         let model = detect_model();
@@ -109,16 +105,14 @@ impl Platform for MiyooPlatform {
     }
 
     fn suspend(&self) -> Result<Self::SuspendContext> {
-        let brightness = screen::get_brightness()?;
-        let ctx = SuspendContext { brightness };
-        screen::set_brightness(0)?;
+        screen::set_backlight(false)?;
         screen::blank(true)?;
-        Ok(ctx)
+        Ok(())
     }
 
-    fn unsuspend(&self, ctx: Self::SuspendContext) -> Result<()> {
+    fn unsuspend(&self, _ctx: Self::SuspendContext) -> Result<()> {
         screen::blank(false)?;
-        screen::set_brightness(ctx.brightness)?;
+        screen::set_backlight(true)?;
         Ok(())
     }
 

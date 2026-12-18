@@ -18,6 +18,14 @@ pub fn set_brightness(brightness: u8) -> Result<()> {
     Ok(())
 }
 
+/// Switches the backlight PWM on or off; the lowest brightness still lights the panel.
+pub fn set_backlight(on: bool) -> Result<()> {
+    File::create("/sys/devices/soc0/soc/1f003400.pwm/pwm/pwmchip0/pwm0/enable")
+        .context("failed to open pwm/enable")?
+        .write_all(if on { b"1" } else { b"0" })?;
+    Ok(())
+}
+
 pub fn blank(blank: bool) -> Result<()> {
     File::create("/proc/mi_modules/fb/mi_fb0")
         .context("failed to open mi_fb0")?
