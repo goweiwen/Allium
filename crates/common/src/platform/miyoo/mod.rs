@@ -1,3 +1,4 @@
+mod axp;
 mod battery;
 mod evdev;
 mod framebuffer;
@@ -18,6 +19,7 @@ use log::warn;
 
 use crate::battery::Battery;
 use crate::display::settings::DisplaySettings;
+use crate::platform::BootSource;
 use crate::platform::Key;
 use crate::platform::KeyEvent;
 use crate::platform::Platform;
@@ -106,6 +108,22 @@ impl Platform for MiyooPlatform {
             }
         }
         Ok(())
+    }
+
+    fn boot_source(&self) -> BootSource {
+        match self.model {
+            MiyooDeviceModel::Miyoo283 => BootSource::Unknown,
+            MiyooDeviceModel::Miyoo285 | MiyooDeviceModel::Miyoo354 => {
+                match axp::powered_on_by_charger() {
+                    Ok(true) => BootSource::Charger,
+                    Ok(false) => BootSource::PowerButton,
+                    Err(e) => {
+                        warn!("failed to read boot source: {e:#}");
+                        BootSource::Unknown
+                    }
+                }
+            }
+        }
     }
 
     fn suspend(&self) -> Result<Self::SuspendContext> {

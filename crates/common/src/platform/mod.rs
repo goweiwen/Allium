@@ -55,6 +55,10 @@ pub trait Platform {
 
     fn shutdown(&self) -> Result<()>;
 
+    fn boot_source(&self) -> BootSource {
+        BootSource::Unknown
+    }
+
     fn suspend(&self) -> Result<Self::SuspendContext>;
 
     fn unsuspend(&self, ctx: Self::SuspendContext) -> Result<()>;
@@ -76,6 +80,15 @@ pub trait Platform {
     fn has_lid() -> bool;
 
     fn daemon(&self) {}
+}
+
+/// What switched the device on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BootSource {
+    Charger,
+    PowerButton,
+    /// The platform cannot tell.
+    Unknown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
