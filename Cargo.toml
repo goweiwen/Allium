@@ -45,8 +45,8 @@ quick-xml = "0.41.0"
 rand = "0.10.2"
 regex = "1.12.2"
 reqwest = { version = "0.13.4", default-features = false, features = ["json", "query", "rustls-no-provider"] }
-rusqlite = "0.40.1"
-rusqlite_migration = "2.3.0"
+rusqlite = "0.41.1"
+rusqlite_migration = "2.7.0"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rusttype = "0.9.3"
 sdl2 = "0.38.0"
