@@ -18,10 +18,23 @@ use tokio::sync::mpsc::Sender;
 
 use crate::view::settings::{ChildState, SettingsChild};
 
+/// The setting a list row edits; rows vary with the device's hardware.
+#[derive(Debug, Clone, Copy)]
+enum Row {
+    AutoSleepWhenCharging,
+    AutoSleepDuration,
+    VolumeOnStartup,
+    PowerButtonAction,
+    LidCloseAction,
+    LowBatteryLed,
+    SuspendLed,
+}
+
 pub struct Power {
     res: Resources,
     rect: Rect,
     power_settings: PowerSettings,
+    rows: Vec<Row>,
     list: SettingsList,
     button_hints: ButtonHints<String>,
 }
@@ -34,8 +47,7 @@ impl Power {
         let styles = res.get::<Stylesheet>();
         let power_settings = PowerSettings::load().unwrap_or_default();
 
-        let auto_sleep_duration_disabled_label =
-            locale.t("settings-power-auto-sleep-duration-disabled");
+        let disabled_label = locale.t("settings-power-auto-sleep-duration-disabled");
 
         let mut button_hints = ButtonHints::new(
             res.clone(),
@@ -61,8 +73,9 @@ impl Power {
         let button_hints_rect = button_hints.bounding_box(&styles);
         let list_height = (button_hints_rect.y - y) as u32;
 
-        let mut buttons: Vec<(String, Box<dyn View>)> = vec![
+        let mut buttons: Vec<(Row, String, Box<dyn View>)> = vec![
             (
+                Row::AutoSleepWhenCharging,
                 locale.t("settings-power-auto-sleep-when-charging"),
                 Box::new(Toggle::new(
                     Point::zero(),
@@ -71,6 +84,7 @@ impl Power {
                 )),
             ),
             (
+                Row::AutoSleepDuration,
                 locale.t("settings-power-auto-sleep-duration-minutes"),
                 Box::new(Number::new(
                     Point::zero(),
@@ -78,17 +92,12 @@ impl Power {
                     0,
                     60,
                     5,
-                    move |x: &i32| {
-                        if *x == 0 {
-                            auto_sleep_duration_disabled_label.clone()
-                        } else {
-                            x.to_string()
-                        }
-                    },
+                    zero_as(disabled_label.clone()),
                     Alignment::Right,
                 )),
             ),
             (
+                Row::VolumeOnStartup,
                 locale.t("settings-power-volume-on-startup"),
                 Box::new(Select::new(
                     Point::zero(),
@@ -101,6 +110,7 @@ impl Power {
                 )),
             ),
             (
+                Row::PowerButtonAction,
                 locale.t("settings-power-power-button-action"),
                 Box::new(Select::new(
                     Point::zero(),
@@ -116,6 +126,7 @@ impl Power {
         ];
         if DefaultPlatform::has_lid() {
             buttons.push((
+                Row::LidCloseAction,
                 locale.t("settings-power-lid-close-action"),
                 Box::new(Select::new(
                     Point::zero(),
@@ -129,7 +140,34 @@ impl Power {
                 )),
             ));
         }
-        let (left, right) = buttons.into_iter().unzip();
+        if DefaultPlatform::has_led() {
+            buttons.push((
+                Row::LowBatteryLed,
+                locale.t("settings-power-low-battery-led-percentage"),
+                Box::new(Number::new(
+                    Point::zero(),
+                    power_settings.low_battery_led_percentage,
+                    0,
+                    50,
+                    5,
+                    zero_as(disabled_label),
+                    Alignment::Right,
+                )),
+            ));
+            buttons.push((
+                Row::SuspendLed,
+                locale.t("settings-power-suspend-led"),
+                Box::new(Toggle::new(
+                    Point::zero(),
+                    power_settings.suspend_led,
+                    Alignment::Right,
+                )),
+            ));
+        }
+        let (rows, (left, right)): (Vec<_>, (Vec<_>, Vec<_>)) = buttons
+            .into_iter()
+            .map(|(row, label, value)| (row, (label, value)))
+            .unzip();
 
         let mut list = SettingsList::new(
             res.clone(),
@@ -154,6 +192,7 @@ impl Power {
             res,
             rect,
             power_settings,
+            rows,
             list,
             button_hints,
         }
@@ -207,34 +246,41 @@ impl View for Power {
         {
             while let Some(command) = bubble.pop_front() {
                 if let Command::ValueChanged(i, val) = command {
-                    match i {
-                        0 => {
+                    match self.rows[i] {
+                        Row::AutoSleepWhenCharging => {
                             self.power_settings.auto_sleep_when_charging = val.as_bool().unwrap();
                             toast_needs_restart_for_effect(&self.res, &commands).await?;
                         }
-                        1 => {
+                        Row::AutoSleepDuration => {
                             self.power_settings.auto_sleep_duration_minutes = val.as_int().unwrap();
                             toast_needs_restart_for_effect(&self.res, &commands).await?;
                         }
-                        2 => {
+                        Row::VolumeOnStartup => {
                             self.power_settings.volume_on_startup =
                                 VolumeOnStartup::from_repr(val.as_int().unwrap() as usize)
                                     .unwrap_or_default();
                             toast_needs_restart_for_effect(&self.res, &commands).await?;
                         }
-                        3 => {
+                        Row::PowerButtonAction => {
                             self.power_settings.power_button_action =
                                 PowerButtonAction::from_repr(val.as_int().unwrap() as usize)
                                     .unwrap_or_default();
                             toast_needs_restart_for_effect(&self.res, &commands).await?;
                         }
-                        4 => {
+                        Row::LidCloseAction => {
                             self.power_settings.lid_close_action =
                                 PowerButtonAction::from_repr(val.as_int().unwrap() as usize)
                                     .unwrap_or_default();
                             toast_needs_restart_for_effect(&self.res, &commands).await?;
                         }
-                        _ => unreachable!("Invalid index"),
+                        Row::LowBatteryLed => {
+                            self.power_settings.low_battery_led_percentage = val.as_int().unwrap();
+                            toast_needs_restart_for_effect(&self.res, &commands).await?;
+                        }
+                        Row::SuspendLed => {
+                            self.power_settings.suspend_led = val.as_bool().unwrap();
+                            toast_needs_restart_for_effect(&self.res, &commands).await?;
+                        }
                     }
                     self.power_settings.save()?;
                 }
@@ -273,6 +319,11 @@ async fn toast_needs_restart_for_effect(res: &Resources, commands: &Sender<Comma
     Ok(commands
         .send(Command::Toast(message, Some(Duration::from_secs(5))))
         .await?)
+}
+
+/// Builds a number formatter that shows `zero` in place of 0.
+fn zero_as(zero: String) -> impl Fn(&i32) -> String {
+    move |x| if *x == 0 { zero.clone() } else { x.to_string() }
 }
 
 impl SettingsChild for Power {

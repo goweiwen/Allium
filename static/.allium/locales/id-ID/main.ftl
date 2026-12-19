@@ -101,6 +101,8 @@ settings-power-auto-sleep-duration-disabled = Dinonaktifkan
 settings-power-volume-on-startup = Volume saat mulai
 settings-power-volume-on-startup-restore = Pulihkan
 settings-power-volume-on-startup-muted = Bisu
+settings-power-low-battery-led-percentage = LED baterai lemah (%)
+settings-power-suspend-led = LED saat tidur
 
 settings-files = Berkas
 

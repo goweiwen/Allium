@@ -79,6 +79,12 @@ pub trait Platform {
 
     fn has_lid() -> bool;
 
+    /// Checks for an indicator LED that software can drive.
+    fn has_led() -> bool;
+
+    /// Lights or darkens the indicator LED; does nothing on a device without one.
+    fn set_led(lit: bool) -> Result<()>;
+
     fn daemon(&self) {}
 }
 

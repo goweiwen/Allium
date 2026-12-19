@@ -355,6 +355,14 @@ impl Platform for SimulatorPlatform {
     fn has_lid() -> bool {
         true
     }
+
+    fn has_led() -> bool {
+        true
+    }
+
+    fn set_led(_lit: bool) -> Result<()> {
+        Ok(())
+    }
 }
 
 impl Default for SimulatorPlatform {
@@ -565,9 +573,5 @@ impl Battery for SimulatorBattery {
 
     fn charging(&self) -> bool {
         self.charging
-    }
-
-    fn update_led(_enabled: bool) {
-        // Simulator doesn't have LED
     }
 }

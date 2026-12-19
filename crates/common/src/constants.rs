@@ -92,7 +92,7 @@ pub const MAX_VOLUME: i32 = 20;
 /// Brightness scale is 0..=MAX_BRIGHTNESS percent.
 pub const MAX_BRIGHTNESS: u8 = 100;
 
-/// After the battery level drops below this threshold, the charging LED will blink at 0.5Hz.
+/// Default battery percentage at or below which the indicator LED lights.
 pub const BATTERY_WARNING_THRESHOLD: i32 = 15;
 /// After the battery level drops below this threshold, the device will shut down.
 pub const BATTERY_SHUTDOWN_THRESHOLD: i32 = 5;
@@ -111,6 +111,11 @@ pub const UI_FRAME_INTERVAL: Duration = Duration::from_micros(166_667);
 
 /// How long to wait until the device is considered idle.
 pub const IDLE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+
+/// How often the indicator LED flashes while the device is suspended.
+pub const SUSPEND_LED_INTERVAL: Duration = Duration::from_secs(3);
+/// How long each suspend flash of the indicator LED stays lit.
+pub const SUSPEND_LED_FLASH: Duration = Duration::from_millis(100);
 
 /// The number of items to jump when pressing left/right in a listing.
 pub const LISTING_JUMP_SIZE: i32 = 5;
