@@ -101,6 +101,8 @@ settings-power-auto-sleep-duration-disabled = Dezactivat
 settings-power-volume-on-startup = Volum la pornire
 settings-power-volume-on-startup-restore = Restaurare
 settings-power-volume-on-startup-muted = Fără sonor
+settings-power-low-battery-led-percentage = LED baterie descărcată (%)
+settings-power-suspend-led = LED în suspendare
 
 settings-files = Fișiere
 

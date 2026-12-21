@@ -79,6 +79,14 @@ impl Platform for MockPlatform {
     fn has_lid() -> bool {
         false
     }
+
+    fn has_led() -> bool {
+        false
+    }
+
+    fn set_led(_lit: bool) -> Result<()> {
+        Ok(())
+    }
 }
 
 impl Default for MockPlatform {

@@ -86,10 +86,6 @@ impl Battery for Miyoo283Battery {
             }
         }
     }
-
-    fn update_led(_enabled: bool) {
-        // no addressable charging LED
-    }
 }
 
 #[inline]

@@ -101,6 +101,8 @@ settings-power-auto-sleep-duration-disabled = 已禁用
 settings-power-volume-on-startup = 開機音量
 settings-power-volume-on-startup-restore = 還原
 settings-power-volume-on-startup-muted = 靜音
+settings-power-low-battery-led-percentage = 低電量指示燈 (%)
+settings-power-suspend-led = 掛起指示燈
 
 settings-files = 文件
 

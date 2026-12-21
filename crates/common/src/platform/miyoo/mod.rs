@@ -2,6 +2,7 @@ mod axp;
 mod battery;
 mod evdev;
 mod framebuffer;
+mod led;
 mod screen;
 pub mod usb_audio;
 mod volume;
@@ -205,6 +206,20 @@ impl Platform for MiyooPlatform {
             MiyooDeviceModel::Miyoo283 | MiyooDeviceModel::Miyoo354 => false,
             MiyooDeviceModel::Miyoo285 => true,
         }
+    }
+
+    fn has_led() -> bool {
+        match detect_model() {
+            MiyooDeviceModel::Miyoo283 | MiyooDeviceModel::Miyoo354 => false,
+            MiyooDeviceModel::Miyoo285 => true,
+        }
+    }
+
+    fn set_led(lit: bool) -> Result<()> {
+        if Self::has_led() {
+            led::set_lit(lit)?;
+        }
+        Ok(())
     }
 
     fn daemon(&self) {

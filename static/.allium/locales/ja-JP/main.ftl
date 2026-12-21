@@ -101,6 +101,8 @@ settings-power-auto-sleep-duration-disabled = 無効
 settings-power-volume-on-startup = 起動時の音量
 settings-power-volume-on-startup-restore = 復元
 settings-power-volume-on-startup-muted = ミュート
+settings-power-low-battery-led-percentage = 低バッテリーLED (%)
+settings-power-suspend-led = サスペンド中のLED
 
 settings-files = ファイル
 

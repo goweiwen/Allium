@@ -11,8 +11,8 @@ use chrono::{DateTime, Duration, Utc};
 use common::battery::Battery;
 use common::constants::{
     ALLIUM_GAME_INFO, ALLIUM_LAUNCHER, ALLIUM_SD_ROOT, ALLIUM_VERSION, ALLIUMD_STATE,
-    BATTERY_SHUTDOWN_THRESHOLD, BATTERY_UPDATE_INTERVAL, BATTERY_WARNING_THRESHOLD, IDLE_TIMEOUT,
-    MAX_BRIGHTNESS, MAX_VOLUME,
+    BATTERY_SHUTDOWN_THRESHOLD, BATTERY_UPDATE_INTERVAL, IDLE_TIMEOUT, MAX_BRIGHTNESS, MAX_VOLUME,
+    SUSPEND_LED_FLASH, SUSPEND_LED_INTERVAL,
 };
 use common::display::settings::DisplaySettings;
 use common::locale::{Locale, LocaleSettings};
@@ -97,6 +97,7 @@ pub struct AlliumD<P: Platform> {
     state: AlliumDState,
     locale: Locale,
     power_settings: PowerSettings,
+    low_battery_led_lit: bool,
     osd: Osd<P>,
 }
 
@@ -145,6 +146,13 @@ impl AlliumDState {
         let json = serde_json::to_string(self).unwrap();
         File::create(ALLIUMD_STATE.as_path())?.write_all(json.as_bytes())?;
         Ok(())
+    }
+}
+
+/// Sets the indicator LED; a failure is only logged.
+fn set_led(lit: bool) {
+    if let Err(e) = DefaultPlatform::set_led(lit) {
+        error!("failed to set indicator LED: {e:#}");
     }
 }
 
@@ -219,6 +227,9 @@ impl AlliumD<DefaultPlatform> {
         info!("loading display settings");
         platform.set_display_settings(&mut DisplaySettings::load()?)?;
 
+        // The LED pin keeps its state across daemon restarts
+        set_led(false);
+
         let main = spawn_main().await?;
         let locale = Locale::new(&LocaleSettings::load()?.lang);
 
@@ -241,6 +252,7 @@ impl AlliumD<DefaultPlatform> {
             state,
             locale,
             power_settings,
+            low_battery_led_lit: false,
             osd: Osd::new(styles),
         })
     }
@@ -274,8 +286,6 @@ impl AlliumD<DefaultPlatform> {
                 }
             }
 
-            let mut battery_led_task = None;
-
             loop {
                 if battery_interval.elapsed() >= BATTERY_UPDATE_INTERVAL {
                     battery_interval = Instant::now();
@@ -284,27 +294,18 @@ impl AlliumD<DefaultPlatform> {
                         error!("failed to update battery: {}", e);
                     }
 
-                    if battery.percentage() <= BATTERY_WARNING_THRESHOLD && !battery.charging() {
-                        if battery_led_task.is_none() {
+                    let threshold = self.power_settings.low_battery_led_percentage;
+                    let low_battery_led_lit =
+                        threshold > 0 && battery.percentage() <= threshold && !battery.charging();
+                    if low_battery_led_lit != self.low_battery_led_lit {
+                        self.low_battery_led_lit = low_battery_led_lit;
+                        if low_battery_led_lit {
                             warn!(
                                 "battery is low ({}%), consider charging soon",
                                 battery.percentage()
                             );
-
-                            battery_led_task = Some(tokio::spawn(async {
-                                loop {
-                                    <DefaultPlatform as Platform>::Battery::update_led(true);
-                                    tokio::time::sleep(std::time::Duration::from_millis(1750))
-                                        .await;
-                                    <DefaultPlatform as Platform>::Battery::update_led(false);
-                                    tokio::time::sleep(std::time::Duration::from_millis(250)).await;
-                                }
-                            }));
                         }
-                    } else if let Some(task) = battery_led_task.take() {
-                        info!("aborting battery LED blink task");
-                        task.abort();
-                        <DefaultPlatform as Platform>::Battery::update_led(false);
+                        set_led(low_battery_led_lit);
                     }
 
                     if battery.percentage() <= BATTERY_SHUTDOWN_THRESHOLD && !battery.charging() {
@@ -578,6 +579,14 @@ impl AlliumD<DefaultPlatform> {
         let ctx = self.platform.suspend()?;
         signal(&self.main, Signal::SIGSTOP)?;
 
+        // A lit low-battery LED stays lit through suspend
+        let flash_led = DefaultPlatform::has_led()
+            && self.power_settings.suspend_led
+            && !self.low_battery_led_lit;
+        let mut flash_interval = tokio::time::interval(SUSPEND_LED_INTERVAL);
+        // Only key events restart the idle timeout, never the LED flashes
+        let mut idle_deadline = tokio::time::Instant::now() + IDLE_TIMEOUT;
+
         loop {
             tokio::select! {
                 key_event = self.platform.poll()=> {
@@ -586,8 +595,14 @@ impl AlliumD<DefaultPlatform> {
                         self.keys[Key::LidClose] = false;
                         break;
                     }
+                    idle_deadline = tokio::time::Instant::now() + IDLE_TIMEOUT;
                 }
-                _ = tokio::time::sleep(IDLE_TIMEOUT) => {
+                _ = flash_interval.tick(), if flash_led => {
+                    set_led(true);
+                    tokio::time::sleep(SUSPEND_LED_FLASH).await;
+                    set_led(false);
+                }
+                _ = tokio::time::sleep_until(idle_deadline) => {
                     info!("idle timeout, shutting down");
                     signal(&self.main, Signal::SIGCONT)?;
                     self.platform.unsuspend(ctx)?;

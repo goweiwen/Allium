@@ -5,7 +5,7 @@ use log::{debug, warn};
 use serde::{Deserialize, Serialize};
 use strum::FromRepr;
 
-use crate::constants::ALLIUM_POWER_SETTINGS;
+use crate::constants::{ALLIUM_POWER_SETTINGS, BATTERY_WARNING_THRESHOLD};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PowerSettings {
@@ -15,6 +15,12 @@ pub struct PowerSettings {
     pub auto_sleep_duration_minutes: i32,
     #[serde(default)]
     pub volume_on_startup: VolumeOnStartup,
+    /// Battery percentage at or below which the indicator LED lights; 0 disables it.
+    #[serde(default = "PowerSettings::default_low_battery_led_percentage")]
+    pub low_battery_led_percentage: i32,
+    /// Whether the indicator LED flashes while the device is suspended.
+    #[serde(default)]
+    pub suspend_led: bool,
 }
 
 #[derive(Debug, Copy, Clone, Serialize, Deserialize, FromRepr, Default)]
@@ -54,6 +60,8 @@ impl Default for PowerSettings {
             auto_sleep_when_charging: true,
             auto_sleep_duration_minutes: 5,
             volume_on_startup: VolumeOnStartup::Restore,
+            low_battery_led_percentage: Self::default_low_battery_led_percentage(),
+            suspend_led: false,
         }
     }
 }
@@ -61,6 +69,10 @@ impl Default for PowerSettings {
 impl PowerSettings {
     pub fn new() -> Self {
         Default::default()
+    }
+
+    fn default_low_battery_led_percentage() -> i32 {
+        BATTERY_WARNING_THRESHOLD
     }
 
     pub fn load() -> Result<Self> {

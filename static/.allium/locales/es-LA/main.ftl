@@ -102,6 +102,8 @@ settings-power-auto-sleep-duration-disabled = Deshabilitado
 settings-power-volume-on-startup = Volumen al Iniciar
 settings-power-volume-on-startup-restore = Restaurar
 settings-power-volume-on-startup-muted = Silenciado
+settings-power-low-battery-led-percentage = LED de batería baja (%)
+settings-power-suspend-led = LED en suspensión
 
 settings-files = Archivos
 
